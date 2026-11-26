@@ -92,12 +92,14 @@ class PluginCaravelpay extends GatewayPlugin
                 return $this->user->lang($messages->render('start.unavailable'));
             }
             $base = rtrim((string) $params['clientExecURL'], '/');
-            if (!empty($params['isSignup'])) {
+            // Stable per invoice so an unpaid signup invoice paid later from the client portal sends identical URLs (avoids 409 order_id_conflict).
+            $returnUrl = trim((string) ($params['invoiceviewURLSuccess'] ?? ''));
+            if ($returnUrl === '') {
                 $returnUrl = $base . '/order.php?step=complete&pass=1';
+            }
+            $cancelUrl = trim((string) ($params['invoiceviewURLCancel'] ?? ''));
+            if ($cancelUrl === '') {
                 $cancelUrl = $base . '/order.php?step=3';
-            } else {
-                $returnUrl = (string) $params['invoiceviewURLSuccess'];
-                $cancelUrl = (string) $params['invoiceviewURLCancel'];
             }
             // Who pays the fees: the saved option (its value or its label); anything else is the default.
             $saved = (string) ($params['plugin_caravelpay_Who Pays The Fees'] ?? '');
