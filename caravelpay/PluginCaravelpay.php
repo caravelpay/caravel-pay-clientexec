@@ -47,6 +47,17 @@ class PluginCaravelpay extends GatewayPlugin
                 ],
                 'value' => 'seller'
             ],
+            // 1.2.3: test checkouts in the sandbox (no real payment); only the listed IP addresses see the payment.
+            'Test Mode' => [
+                'type' => 'yesno',
+                'description' => lang('Create test checkouts (no real payment). The payment page shows a test panel instead of payment options, and Clientexec gets the same signed webhooks, marked as test; a test checkout never records a payment. While this is on, only the IP addresses below can pay with Caravel Pay; clients see a note. Turn it off before taking real payments.'),
+                'value' => '0'
+            ],
+            'Test Mode IP Addresses' => [
+                'type' => 'text',
+                'description' => lang('Comma-separated IP addresses that may pay with Caravel Pay while Test Mode is on (your own). None listed: nobody.'),
+                'value' => ''
+            ],
             'Signup Name' => [
                 'type' => 'text',
                 'description' => lang('Name to display in the signup process for this payment type.'),
@@ -104,7 +115,16 @@ class PluginCaravelpay extends GatewayPlugin
             // Who pays the fees: the saved option (its value or its label); anything else is the default.
             $saved = (string) ($params['plugin_caravelpay_Who Pays The Fees'] ?? '');
             $mode = array_search($saved, \CaravelPay\FeeMode::labels(), true);
-            $result = (new InvoiceCheckoutStarter($connection))->withFeeMode($mode !== false ? $mode : $saved)
+            // Test mode (1.2.3): only the listed IP addresses; the webhook endpoint reads the stored flag.
+            $test = in_array((string) ($params['plugin_caravelpay_Test Mode'] ?? '0'), ['1', 'yes', 'on'], true);
+            CaravelpayService::store()->set('test_mode', $test ? '1' : '0');
+            if ($test) {
+                $allowed = array_filter(array_map('trim', explode(',', (string) ($params['plugin_caravelpay_Test Mode IP Addresses'] ?? ''))), 'strlen');
+                if (!in_array((string) ($_SERVER['REMOTE_ADDR'] ?? ''), $allowed, true)) {
+                    return $this->user->lang('This payment method is not available yet.');
+                }
+            }
+            $result = (new InvoiceCheckoutStarter($connection))->withFeeMode($mode !== false ? $mode : $saved)->withTestMode($test)
                 ->start('ce' . (int) $params['invoiceNumber'], $params['invoiceTotal'], (string) $params['userCurrency'],
                     $returnUrl, $cancelUrl, CaravelpayService::callbackUrl((string) $params['clientExecURL']));
             if (!$result->ok()) {

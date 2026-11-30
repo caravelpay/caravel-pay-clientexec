@@ -13,7 +13,7 @@ use CaravelPay\Connector\Urls;
  */
 class CaravelpayService
 {
-    public const VERSION = '1.2.2';
+    public const VERSION = '1.2.3';
 
     /** @var CaravelPay\Connector\Api|null tests inject a fake */
     public static $api;

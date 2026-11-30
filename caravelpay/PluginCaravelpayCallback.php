@@ -35,6 +35,8 @@ class PluginCaravelpayCallback extends PluginCallback
             [CaravelpayService::callbackUrl((string) CE_Lib::getSoftwareURL())]
         );
         $body = self::$rawBody !== null ? self::$rawBody : (string) file_get_contents('php://input');
+        // Test mode (1.2.3): the setting as the payment side last saw it. A test checkout is never recorded as a payment either way.
+        $processor->withTestMode('1' === (string) CaravelpayService::store()->get('test_mode'));
         $response = $processor->handle($body, $_SERVER, (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
         $this->respond($response->status, $response->body);
     }
